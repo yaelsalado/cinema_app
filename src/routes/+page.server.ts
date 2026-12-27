@@ -1,6 +1,12 @@
-import { pool } from '#lib/server/db/db.ts';
+import { getCartelera, getTendencias } from '#lib/server/tmdb/tmdb.ts'
 
 export async function load() {
-    const result = await pool.query('SELECT NOW() AS hora');
-    return { hora: result.rows[0].hora };
+    const [peliculasCartelera, peliculasTendencias] = await Promise.all([
+        getCartelera(),
+        getTendencias()
+    ]);
+    return { 
+        peliculasCartelera,
+        peliculasTendencias
+    };
 }
