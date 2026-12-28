@@ -16,7 +16,7 @@
             <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
             <div class="fila" role="region" aria-label={titulo} tabindex="0">
                 {#each peliculas as pelicula (pelicula.id_tmdb)}
-                    <article class="tarjeta">
+                    <a href="/pelicula/{pelicula.id_tmdb}" class="tarjeta">
                         {#if pelicula.poster_url}
                             <img
                                 class="poster"
@@ -30,7 +30,7 @@
 
                         <h3>{pelicula.nombre_pelicula}</h3>
                         <p class="anio">{pelicula.anio_pelicula}</p>
-                    </article>
+                    </a>
                 {/each}
             </div>
         {:else}

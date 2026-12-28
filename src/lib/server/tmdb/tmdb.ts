@@ -67,3 +67,16 @@ export async function getTendencias(): Promise<Pelicula[]> {
     }));
 
 }
+
+export async function getInfoPelicula(id: number){
+    const url = `https://api.themoviedb.org/3/movie/${id}?language=es-MX&append_to_response=credits`;
+    const response = await fetch(url, {
+        headers: { Authorization: `Bearer ${TMDB_ACCESS_TOKEN}` }
+    })
+
+    if(!response.ok){
+        throw new Error(`ERROR CON TMDB ${response.status}`);
+    }
+    
+    return await response.json();
+}
