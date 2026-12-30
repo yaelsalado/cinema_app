@@ -42,6 +42,8 @@
 		"vite": "^8.3.8"
 	},
 	"dependencies": {
+		"@better-auth/infra": "^0.4.38",
+		"better-auth": "^1.7.32",
 		"pg": "^8.23.1"
 	}
 }
