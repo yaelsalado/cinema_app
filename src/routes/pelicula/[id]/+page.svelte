@@ -1,8 +1,11 @@
 <script lang="ts">
     import type { PageProps } from './$types';
+    import { enhance } from '$app/forms';
+    import Dial from "#lib/assets/Dial.svelte"
 
     // Solo los campos de TMDB que usa esta página
     interface Pelicula {
+        id: number;
         title: string;
         tagline?: string;
         overview?: string;
@@ -19,7 +22,17 @@
         };
     }
 
-    let { data }: PageProps = $props();
+    let { data, form }: PageProps = $props();
+
+    // Lo que ya está guardado en la BD (null si no ha calificado)
+    const guardada = $derived(data.calificacion);
+
+    // Lo que el usuario edita. Empieza con lo guardado y se
+    // actualiza solo al cambiar de película o al guardar.
+    let cal = $derived(Number(guardada?.score_usuario ?? 0));
+    let resena = $derived(guardada?.resena_usuario ?? '');
+
+    let enviando = $state(false);
 
     const pelicula: Pelicula = $derived(data.pelicula);
     const generos = $derived(pelicula.genres ?? []);
@@ -54,7 +67,7 @@
 
 <main class="pagina">
     <nav class="barra">
-        <a class="volver" href="/"><span aria-hidden="true">←</span> Volver</a>
+    <a class="volver" href="/"><span aria-hidden="true">←</span> Volver</a>
     </nav>
 
     {#if pelicula.backdrop_path}
@@ -134,6 +147,79 @@
             {/if}
         </div>
     </article>
+
+    <section class="mi-calificacion">
+        <h2>Tu calificación</h2>
+
+        {#if data.user}
+            <!-- Ver: lo que está guardado en la BD -->
+            <div class="guardada" aria-live="polite">
+                {#if guardada}
+                    <p class="calificacion">
+                        <span aria-hidden="true">★</span>
+                        <strong>{Number(guardada.score_usuario)}</strong><span class="maximo">/10</span>
+                    </p>
+                    {#if guardada.resena_usuario}
+                        <p class="resena">{guardada.resena_usuario}</p>
+                    {/if}
+                {:else}
+                    <p class="datos">Todavía no calificas esta película.</p>
+                {/if}
+            </div>
+
+            <!-- Agregar o cambiar -->
+            <form
+                class="panel"
+                method="POST"
+                action="?/calificar"
+                {@attach enhance(() => {
+                    enviando = true;
+
+                    return async ({ update }) => {
+                        await update({ reset: false });
+                        enviando = false;
+                    };
+                })}
+            >
+                <div class="columna-dial">
+                    <Dial bind:value={cal} />
+                    <!-- El dial no es un input: este campo manda su valor -->
+                    <input type="hidden" name="calificacion" value={cal} />
+                    <p class="ayuda">Gira el dial para calificar</p>
+                </div>
+
+                <div class="columna-resena">
+                    <label for="resena">Reseña <span class="opcional">(opcional)</span></label>
+                    <textarea
+                        id="resena"
+                        name="resena"
+                        rows="5"
+                        placeholder="¿Qué te pareció?"
+                        bind:value={resena}
+                    ></textarea>
+
+                    {#if form?.error}
+                        <p class="error" role="alert">{form.error}</p>
+                    {/if}
+
+                    <button class="boton" disabled={enviando || cal < 1}>
+                        {#if enviando}
+                            Guardando…
+                        {:else if guardada}
+                            Actualizar calificación
+                        {:else}
+                            Guardar calificación
+                        {/if}
+                    </button>
+                </div>
+            </form>
+        {:else}
+            <div class="panel invitado">
+                <p>Inicia sesión para calificar esta película y escribir tu reseña.</p>
+                <a class="boton" href="/log-signin">Iniciar sesión</a>
+            </div>
+        {/if}
+    </section>
 </main>
 
 <style>
@@ -301,12 +387,6 @@
         font-size: 0.875rem;
     }
 
-    .frase {
-        color: var(--texto-suave);
-        font-size: 1.125rem;
-        font-style: italic;
-    }
-
     h2 {
         margin: 0 0 0.5rem;
         color: var(--rojo);
@@ -339,6 +419,142 @@
         font-size: 0.875rem;
     }
 
+    /* ---------- Tu calificación ---------- */
+    .mi-calificacion {
+        display: grid;
+        gap: 1rem;
+        max-width: 72rem;
+        margin: 2.5rem auto 0;
+        padding: 0 var(--margen);
+    }
+
+    .mi-calificacion h2 {
+        margin: 0;
+        padding-bottom: 0.5rem;
+        border-bottom: 3px solid var(--rojo);
+        font-size: clamp(1.5rem, 3vw, 2rem);
+        font-weight: 800;
+        line-height: 1.1;
+        text-transform: uppercase;
+    }
+
+    .guardada {
+        display: grid;
+        gap: 0.5rem;
+    }
+
+    .guardada .calificacion strong {
+        font-size: 1.75rem;
+        font-weight: 800;
+    }
+
+    .resena {
+        max-width: 62ch;
+        line-height: 1.7;
+        white-space: pre-line; /* respeta los saltos de línea */
+        overflow-wrap: anywhere;
+    }
+
+    .panel {
+        display: grid;
+        gap: 1.5rem;
+        padding: clamp(1.25rem, 4vw, 2.5rem);
+        border: 1px solid var(--crema-oscuro);
+        border-radius: 8px;
+        background: #fffaf0; /* un poco más claro que la crema */
+    }
+
+    .columna-dial {
+        display: grid;
+        gap: 0.25rem;
+        justify-items: center;
+        align-content: center;
+    }
+
+    .ayuda,
+    .opcional {
+        color: var(--texto-suave);
+        font-size: 0.875rem;
+        font-weight: 400;
+    }
+
+    .columna-resena {
+        display: grid;
+        gap: 0.75rem;
+        align-content: center;
+        min-width: 0;
+    }
+
+    .invitado {
+        justify-items: start;
+        gap: 1rem;
+    }
+
+    label {
+        font-weight: 700;
+    }
+
+    textarea {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 8rem;
+        padding: 0.75rem 1rem;
+        border: 1px solid #a08a7c;
+        border-radius: 8px;
+        background: white;
+        color: var(--texto);
+        font: inherit; /* 16px: evita el zoom en iPhone */
+        line-height: 1.6;
+        resize: vertical;
+    }
+
+    textarea::placeholder {
+        color: var(--texto-suave);
+    }
+
+    textarea:focus {
+        border-color: var(--rojo);
+        outline: none;
+        box-shadow: 0 0 0 3px rgb(179 20 28 / 0.2);
+    }
+
+    .boton {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 48px;
+        padding: 0 1.5rem;
+        border: none;
+        border-radius: 8px;
+        background: var(--rojo);
+        color: var(--crema);
+        font: inherit;
+        font-weight: 700;
+        text-decoration: none;
+        cursor: pointer;
+        transition: background-color 0.15s;
+    }
+
+    .boton:hover:not(:disabled) {
+        background: #8f1016;
+    }
+
+    .boton:disabled {
+        background: var(--crema-oscuro);
+        color: var(--texto-suave);
+        cursor: not-allowed;
+    }
+
+    .boton:focus-visible {
+        outline: 3px solid var(--rojo);
+        outline-offset: 2px;
+    }
+
+    .error {
+        color: var(--rojo);
+        font-weight: 700;
+    }
+
     /* Invisible en pantalla, pero los lectores de pantalla lo leen */
     .solo-lector {
         position: absolute;
@@ -363,6 +579,16 @@
 
         .encimado {
             margin-top: -9rem;
+        }
+
+        /* Dial a la izquierda y reseña a la derecha */
+        form.panel {
+            grid-template-columns: auto 1fr;
+            gap: clamp(2rem, 5vw, 4rem);
+        }
+
+        .columna-resena .boton {
+            justify-self: start;
         }
     }
 </style>
